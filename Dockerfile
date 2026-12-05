@@ -23,7 +23,7 @@ ARG DOCKER_CLI_IMAGE=docker-cli-base
 # ------------------------------------------------------- base images ------
 # Pinned by digest, so the publish job rebuilds from exactly the bases the
 # tested build used. Dependabot (docker ecosystem) bumps tag and digest.
-FROM --platform=$BUILDPLATFORM golang:1.25-bookworm@sha256:3b4a11519ad929d1e1d261a12cff056f0c85b735253d7d861346b9c6f8b36437 AS go-base
+FROM --platform=$BUILDPLATFORM golang:1.27-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS go-base
 FROM --platform=$BUILDPLATFORM ubuntu:noble@sha256:73b999393d07f2bf65a40373778a44dc9a6d54ad7718d29247d8ff9413c4d6a8 AS ubuntu-noble
 FROM --platform=$BUILDPLATFORM ubuntu:resolute@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db AS ubuntu-resolute
 # The same images for the target platform: the base of the `full` target.
