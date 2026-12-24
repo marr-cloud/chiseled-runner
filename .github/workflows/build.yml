@@ -149,8 +149,10 @@ jobs:
           load: true
           tags: ${{ steps.n.outputs.local }}
           cache-from: type=gha,scope=${{ matrix.release }}-${{ matrix.target }}
-          # The publish job rebuilds from this cache.
-          cache-to: type=gha,scope=${{ matrix.release }}-${{ matrix.target }},mode=max
+          # The publish job rebuilds from this cache. PRs only read main's: a PR's
+          # own copy (~2.3 GB) is of no use to other branches, and three of them
+          # fill the repository's 10 GB and evict main's.
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,scope={0}-{1},mode=max', matrix.release, matrix.target) || '' }}
           build-args: |
             UBUNTU_RELEASE=${{ matrix.release }}
             UBUNTU_MIRROR=http://azure.archive.ubuntu.com/ubuntu/
@@ -348,7 +350,7 @@ jobs:
       - name: e2e token
         id: app
         if: needs.resolve.outputs.e2e == 'true'
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.E2E_APP_CLIENT_ID }}   # a repository variable: not secret
           private-key: ${{ secrets.E2E_APP_PRIVATE_KEY }}
@@ -418,7 +420,7 @@ jobs:
       - name: e2e cleanup token
         id: cleanup
         if: always() && needs.resolve.outputs.e2e == 'true' && steps.app.outcome == 'success'
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.E2E_APP_CLIENT_ID }}   # a repository variable: not secret
           private-key: ${{ secrets.E2E_APP_PRIVATE_KEY }}
