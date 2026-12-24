@@ -37,7 +37,7 @@ The runner's only label is `ghr-e2e-<random>-<release>-<variant>`, and the image
 How the credentials are kept apart:
 
 - The GitHub App key and installation token never enter the container. The image job mints an installation token, uses it to get a registration token (valid one hour, good only for registering runners), revokes it, and passes only the registration token as `RUNNER_TOKEN`. Afterwards it deletes the runner through the API with a fresh token if it is still registered.
-- The image job has no registry credentials and only `contents: read`. A separate `publish` job, which needs both `image` and `e2e`, rebuilds from the image job's build cache, pushes and attests on another VM.
+- The image job has no registry credentials and only `contents: read`. A separate `publish` job, which needs both `image` and `e2e`, rebuilds from the image job's build cache, pushes and attests on another VM. Before them, a `shared` job builds `slim` once per release so the image jobs reuse its stages from the cache; PRs skip it and only read main's cache.
 - On `-docker` variants the job has the host's Docker socket, which is root on that VM, as it is on any host you give the socket to. There it can read the registration token, and the App key the image job used. That is acceptable here because only code that already has write access to this repository runs in these jobs (fork and Dependabot PRs skip them), but a compromised dependency of the job would reach them.
 - On `-full` the e2e runner starts with `RUN_AS_ROOT=true`, as a migrated myoung34 setup would, so the job is root in its container and can read the registration token from `/proc` (not the App key, which never enters the container). The token only registers runners and expires within the hour.
 

@@ -115,8 +115,62 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "Building with actions/runner ${version}" >> "$GITHUB_STEP_SUMMARY"
 
-  image:
+  # Builds `slim` for both releases before the image jobs, and caches it. slim
+  # contains every stage the other targets share (ghr, chisel, runner, rootfs).
+  # Layers are not bit-for-bit reproducible, so when each of the eight image
+  # jobs built these stages, the cache held up to eight copies of them. Both
+  # releases build here, on one builder, to share the stages that do not depend
+  # on the release. PRs do not write the cache, so they skip this.
+  shared:
     needs: [test, resolve]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Cache slim (noble)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: slim
+          outputs: type=cacheonly
+          cache-from: type=gha,scope=noble-slim
+          cache-to: type=gha,scope=noble-slim,mode=max
+          build-args: |
+            UBUNTU_RELEASE=noble
+            UBUNTU_MIRROR=http://azure.archive.ubuntu.com/ubuntu/
+            UBUNTU_ARCHIVE_STATE=${{ needs.resolve.outputs.archive_state }}
+            RUNNER_VERSION=${{ needs.resolve.outputs.version }}
+            RUNNER_SHA256_AMD64=${{ needs.resolve.outputs.sha_amd64 }}
+            RUNNER_SHA256_ARM64=${{ needs.resolve.outputs.sha_arm64 }}
+            VERSION=${{ github.sha }}
+      - name: Cache slim (resolute)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: slim
+          outputs: type=cacheonly
+          cache-from: type=gha,scope=resolute-slim
+          cache-to: type=gha,scope=resolute-slim,mode=max
+          build-args: |
+            UBUNTU_RELEASE=resolute
+            UBUNTU_MIRROR=http://azure.archive.ubuntu.com/ubuntu/
+            UBUNTU_ARCHIVE_STATE=${{ needs.resolve.outputs.archive_state }}
+            RUNNER_VERSION=${{ needs.resolve.outputs.version }}
+            RUNNER_SHA256_AMD64=${{ needs.resolve.outputs.sha_amd64 }}
+            RUNNER_SHA256_ARM64=${{ needs.resolve.outputs.sha_arm64 }}
+            VERSION=${{ github.sha }}
+
+  image:
+    needs: [test, resolve, shared]
+    # shared is skipped on PRs.
+    if: >-
+      !cancelled() && needs.test.result == 'success' && needs.resolve.result == 'success' &&
+      (needs.shared.result == 'success' || needs.shared.result == 'skipped')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -148,11 +202,14 @@ jobs:
           target: ${{ matrix.target }}
           load: true
           tags: ${{ steps.n.outputs.local }}
-          cache-from: type=gha,scope=${{ matrix.release }}-${{ matrix.target }}
-          # The publish job rebuilds from this cache. PRs only read main's: a PR's
-          # own copy (~2.3 GB) is of no use to other branches, and three of them
-          # fill the repository's 10 GB and evict main's.
-          cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,scope={0}-{1},mode=max', matrix.release, matrix.target) || '' }}
+          # The stages shared with slim come from the `shared` job's cache.
+          cache-from: |
+            type=gha,scope=${{ matrix.release }}-slim
+            type=gha,scope=${{ matrix.release }}-${{ matrix.target }}
+          # The publish job rebuilds from this cache; `shared` already wrote slim's.
+          # PRs only read main's: a PR's own copy (~2.3 GB) is of no use to other
+          # branches, and three of them fill the repository's 10 GB and evict main's.
+          cache-to: ${{ github.event_name != 'pull_request' && matrix.target != 'slim' && format('type=gha,scope={0}-{1},mode=max', matrix.release, matrix.target) || '' }}
           build-args: |
             UBUNTU_RELEASE=${{ matrix.release }}
             UBUNTU_MIRROR=http://azure.archive.ubuntu.com/ubuntu/
