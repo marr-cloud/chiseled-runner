@@ -1,11 +1,20 @@
 version: 2
+
+# One pull request a week with every update: each PR builds all eight images.
+multi-ecosystem-groups:
+  dependencies:
+    schedule: { interval: weekly }
+
 updates:
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: weekly }
+    patterns: ['*']
+    multi-ecosystem-group: dependencies
   - package-ecosystem: gomod
     directory: /
-    schedule: { interval: monthly }
+    patterns: ['*']
+    multi-ecosystem-group: dependencies
   - package-ecosystem: docker
     directory: /
-    schedule: { interval: weekly }
+    patterns: ['*']
+    multi-ecosystem-group: dependencies
