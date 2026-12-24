@@ -617,7 +617,8 @@ jobs:
           sbom: true
           tags: ${{ steps.n.outputs.tags }}
           cache-from: type=gha,scope=${{ matrix.release }}-${{ matrix.target }}
-          cache-to: type=gha,scope=${{ matrix.release }}-${{ matrix.target }},mode=max
+          # No cache-to: writing both architectures again takes ~6 GB per run, and the
+          # repository's limit is 10 GB. The arm64 layers are rebuilt here.
           build-args: |
             UBUNTU_RELEASE=${{ matrix.release }}
             UBUNTU_MIRROR=http://azure.archive.ubuntu.com/ubuntu/
